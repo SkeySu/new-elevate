@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String?
+  email         String         @unique
+  password      String         // Hashed
+  role          Role           @default(AGENT)
+  assignments   Assignment[]
+  interactions  Interaction[]
+
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  AGENT
+}
+
+model PatientList {
+  id          String    @id @default(cuid())
+  fileName    String
+  uploadDate  DateTime  @default(now())
+  patients    Patient[]
+
+  @@map("patient_lists")
+}
+
+model Patient {
+  id                String         @id @default(cuid())
+  rowId             String?        // ID original del Excel
+  memberId          String         @unique // Memb #
+  lastName          String
+  firstName         String
+  phone             String?
+  cellPhone         String?
+  
+  // Campo dinámico para almacenar las +90 columnas restantes del Excel sin perder datos
+  medicalData       Json?          
+
+  // Relaciones
+  listId            String
+  list              PatientList    @relation(fields: [listId], references: [id])
+  assignments       Assignment[]
+  interactions      Interaction[]
+
+  @@map("patients")
+}
+
+model Assignment {
+  id          String    @id @default(cuid())
+  patientId   String
+  userId      String
+  assignedAt  DateTime  @default(now())
+  active      Boolean   @default(true)
+  
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@map("assignments")
+}
+
+model Interaction {
+  id          String   @id @default(cuid())
+  patientId   String
+  agentId     String
+  type        String   // Ej: 'CALL' o 'SMS'
+  status      String   // Ej: 'Agendado', 'Buzón de voz', 'Equivocado'
+  dateTime    DateTime @default(now())
+  device      String?  
+  notes       String?  // Notas opcionales del agente
+
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  agent       User     @relation(fields: [agentId], references: [id])
+
+  @@map("interactions")
+}
